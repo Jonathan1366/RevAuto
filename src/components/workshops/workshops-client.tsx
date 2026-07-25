@@ -1,0 +1,22 @@
+"use client";
+
+import { useQuery } from "@tanstack/react-query";
+import Link from "next/link";
+import { ArrowRight, BatteryCharging, Clock3, Filter, MapPin, Navigation, Search, Star, Wrench } from "lucide-react";
+import { useMemo, useState } from "react";
+import { Button, GlassPanel, StatusBadge } from "@/components/ui/primitives";
+import { SelectMenu } from "@/components/ui/select-menu";
+import { queryKeys, workshopService } from "@/services/mock-services";
+import { type WorkshopSort } from "@/lib/workshop-utils";
+import { useAppStore } from "@/stores/use-app-store";
+import { useRouter } from "next/navigation";
+
+const workshopSortOptions = [
+  { value: "recommended", label: "Rekomendasi terbaik" },
+  { value: "distance", label: "Jarak terdekat" },
+  { value: "response", label: "Respons tercepat" },
+  { value: "stock", label: "Stok terlengkap" },
+  { value: "rating", label: "Rating tertinggi" },
+] as const;
+
+export function WorkshopsClient(){const router=useRouter();const selectWorkshop=useAppStore(s=>s.selectWorkshop);const createRoute=useAppStore(s=>s.createRoute);const[query,setQuery]=useState(""),[openOnly,setOpenOnly]=useState(false),[stockOnly,setStockOnly]=useState(false),[evOnly,setEvOnly]=useState(false),[sort,setSort]=useState<WorkshopSort>("recommended");const filters=useMemo(()=>({query,openOnly,stockOnly,evOnly}),[query,openOnly,stockOnly,evOnly]);const{data=[],isLoading}=useQuery({queryKey:queryKeys.workshops(filters,sort),queryFn:()=>workshopService.getWorkshops(filters,sort)});const routeTo=(id:string)=>{selectWorkshop(id);createRoute();router.push("/command-center")};return <div><div className="page-intro"><div><span className="eyebrow">REVAUTO SERVICE NETWORK</span><h2>Bengkel rekanan</h2><p>Cari bengkel dan suku cadang.</p></div><Link href="/command-center" className="button primary"><MapPin/>Buka peta 3D</Link></div><GlassPanel className="workshop-finder"><div className="finder-search"><Search/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Cari bengkel atau spare part…"/><Button><Filter/>Filter lanjutan</Button></div><div className="finder-filter-row"><button className={openOnly?"active":""} onClick={()=>setOpenOnly(!openOnly)}>Buka sekarang</button><button className={stockOnly?"active":""} onClick={()=>setStockOnly(!stockOnly)}>Spare part tersedia</button><button className={evOnly?"active":""} onClick={()=>setEvOnly(!evOnly)}>EV capable</button><span/><SelectMenu value={sort} options={workshopSortOptions} onValueChange={setSort} ariaLabel="Urutkan bengkel"/></div></GlassPanel>{isLoading?<div className="workshop-grid">{Array.from({length:6},(_,i)=><div className="workshop-skeleton" key={i}/>)}</div>:data.length?<div className="workshop-grid">{data.map((workshop,index)=>{const stock=workshop.inventory.reduce((sum,item)=>sum+item.stock-item.reserved,0);return <GlassPanel className="workshop-card" key={workshop.id}><div className="workshop-visual"><span>0{index+1}</span><Wrench/><StatusBadge tone={workshop.open?"success":"danger"}>{workshop.open?"Buka":"Tutup"}</StatusBadge></div><div className="workshop-body"><div className="workshop-title"><div><span className="eyebrow">{workshop.tier.toUpperCase()} PARTNER</span><h3>{workshop.name}</h3></div><strong><Star/>{workshop.rating}</strong></div><p><MapPin/>{workshop.address}</p><div className="workshop-stat-row"><div><strong>{workshop.distance}<small> km</small></strong><span>Jarak</span></div><div><strong>{workshop.travelTime}<small> min</small></strong><span>Waktu tempuh</span></div><div><strong>{workshop.queue}</strong><span>Antrean</span></div><div><strong>{stock}</strong><span>Part ready</span></div></div><div className="workshop-capabilities">{workshop.capabilities.map(item=><span key={item}>{item}</span>)}</div><div className="workshop-response"><Clock3/><div><strong>Dapat menerima dalam {workshop.responseTime} menit</strong><small>Estimasi perbaikan {workshop.repairEstimate}</small></div><BatteryCharging/></div><div className="workshop-actions"><Link href={`/workshops/${workshop.id}`} className="button">Lihat detail <ArrowRight/></Link><Button variant="primary" onClick={()=>routeTo(workshop.id)}><Navigation/>Buat rute</Button></div></div></GlassPanel>})}</div>:<GlassPanel className="empty-result"><Search/><h3>Bengkel tidak ditemukan</h3><p>Ubah kata kunci atau filter.</p><Button onClick={()=>{setQuery("");setOpenOnly(false);setStockOnly(false);setEvOnly(false)}}>Reset filter</Button></GlassPanel>}</div>}
